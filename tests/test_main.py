@@ -51,3 +51,31 @@ def test_lambda_floyd_exception_returns_500_with_message():
         resp = main.lambda_handler({'assistant': 'floyd', 'prompt': 'hi'}, None)
     assert resp['statusCode'] == 500
     assert json.loads(resp['body'])['error'] == 'boom'
+
+
+def _metric_lines(output):
+    return [json.loads(line) for line in output.splitlines() if '"AI_FAILURE"' in line]
+
+
+def test_a_failed_call_is_reported_as_an_ai_failure_metric(capsys):
+    fake = MagicMock()
+    fake.blather.side_effect = Exception("Error code: 404 - model_not_found")
+    with patch.object(main, 'Blather', return_value=fake):
+        resp = main.lambda_handler({'assistant': 'blather', 'prompt': 'hi'}, None)
+
+    assert resp['statusCode'] == 500
+    [line] = _metric_lines(capsys.readouterr().out)
+    assert line['Assistant'] == 'blather'
+    assert line['AiFailures'] == 1
+    assert 'model_not_found' in line['Error']
+    metric = line['_aws']['CloudWatchMetrics'][0]
+    assert metric['Namespace'] == 'ZorkAI'
+    assert metric['Dimensions'] == [['Assistant']]
+    assert metric['Metrics'] == [{'Name': 'AiFailures', 'Unit': 'Count'}]
+
+
+def test_a_bad_request_is_not_an_ai_failure(capsys):
+    main.lambda_handler({'assistant': 'nope', 'prompt': 'hi'}, None)
+    main.lambda_handler({'assistant': 'floyd'}, None)
+
+    assert _metric_lines(capsys.readouterr().out) == []

@@ -1,0 +1,49 @@
+name: CI
+
+on:
+  push:
+    branches: [ master ]
+  pull_request:
+  # Daily, so a retirement newly listed in models.py (or a date coming into range) is reported even
+  # when nobody is changing the code. GitHub emails the failure to whoever last edited this schedule.
+  schedule:
+    - cron: '0 14 * * *'
+  workflow_dispatch:
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt pytest
+
+      - name: Tests
+        run: python -m pytest tests -q
+        env:
+          PYTHONPATH: .
+
+  # Fails from 30 days before OpenAI shuts down any model in use (models.py), naming each one.
+  model-retirement:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Check model retirement dates
+        run: python check_model_retirement.py
