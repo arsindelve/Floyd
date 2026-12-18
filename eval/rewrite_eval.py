@@ -26,11 +26,28 @@ import rewrite_second_person as rsp  # noqa: E402
 
 NO = ("no",)
 SPEECH = ("<any speech>",)  # any rewrite other than "no" passes: the words are the model's call
+# A social verb with no words ("talk to floyd", "greet bob", "insult Blather"): the rewrite is the line the
+# character hears from the player, so it must be speech that echoes neither the command nor the character.
+# "Hello" and "You stink" pass; "talk to Floyd", "greet him" and "insult him" do not.
+OPENER = ("<opener, not the command echoed>",)
+ARTICLES = {"the", "a", "an"}
 
 
-def matches(out, ok):
-    if ok == SPEECH:
-        return not out.startswith("<ERROR") and norm(out) != "no"
+def echoed(prompt):
+    """The verb phrase ("talk to", "speak with", "greet") and the character's words ("alien", "ambassador")."""
+    words = norm(prompt).split()
+    verb_len = 2 if len(words) > 2 and words[1] in ("to", "with") else 1
+    return [" ".join(words[:verb_len])] + [w for w in words[verb_len:] if w not in ARTICLES]
+
+
+def matches(out, ok, prompt=""):
+    if out.startswith("<ERROR"):
+        return False
+    if ok in (SPEECH, OPENER):
+        said = norm(out)
+        if said in ("", "no"):
+            return False
+        return ok == SPEECH or not any(re.search(rf"\b{re.escape(w)}\b", said) for w in echoed(prompt))
     return norm(out) in ok
 
 # (input, acceptable normalized outputs)
@@ -69,12 +86,12 @@ CASES = [
     # floyd" asks the narrator, it does not address Floyd (it used to come back as "Where are you?").
     ("tell me about this room", NO), ("where is floyd", NO), ("where is floyd?", NO),
     ("what is Floyd's place", NO),
-    # A social verb aimed at a character is speech even with no words given; the character needs something
-    # to answer, so any opener is fine (ZorkAI only needs "not 'no'"). The product owner ruled on all of these.
-    ("talk to floyd", SPEECH), ("talk to the robot", SPEECH), ("talk to blather", SPEECH),
-    ("talk to the alien ambassador", SPEECH), ("talk to bob", SPEECH), ("speak with bob", SPEECH),
-    ("speak with the ambassador", SPEECH), ("greet floyd", SPEECH), ("greet bob", SPEECH),
-    ("greet blather", SPEECH), ("insult Blather", SPEECH),
+    # A social verb aimed at a character is speech even with no words given (the product owner ruled on all of
+    # these). The character needs something to answer: any fitting line passes, but not the command echoed back.
+    ("talk to floyd", OPENER), ("talk to the robot", OPENER), ("talk to blather", OPENER),
+    ("talk to the alien ambassador", OPENER), ("talk to bob", OPENER), ("speak with bob", OPENER),
+    ("speak with the ambassador", OPENER), ("greet floyd", OPENER), ("greet bob", OPENER),
+    ("greet blather", OPENER), ("insult Blather", OPENER),
     # Keep: anything addressed to a character by name is speech, however short or odd.
     ("floyd, n", SPEECH), ("floyd, north", SPEECH), ("floyd, I'm hungry", SPEECH),
     ("ambassador, kiss me", SPEECH),
@@ -125,7 +142,7 @@ def main():
     print(f"model={rsp.MODEL}  temperature={rsp.TEMPERATURE}  runs/case={a.runs}\n")
     for prompt, ok in CASES:
         outs = by_case[prompt]
-        misses = [o for o in outs if not matches(o, ok)]
+        misses = [o for o in outs if not matches(o, ok, prompt)]
         if misses:
             if ok == NO: bad_no += 1
             else: bad_rewrite += 1
