@@ -7,6 +7,14 @@ Description: Floyd - the companion-conversation Lambda that ZorkAI's ChatLambda 
 # use. This file used to carry the key as a plain OPENAI_API_KEY, plus ten OPENAI_*_ASSISTANT_ID
 # variables that died with the Assistants API (see MIGRATION.md).
 
+Parameters:
+  AlertTopicArn:
+    Type: String
+    Default: arn:aws:sns:us-east-1:576431164672:zorkai-ai-failures
+    Description: >-
+      SNS topic the alarms notify. Shared with the ZorkAI game stacks and created outside them all, so
+      its confirmed email subscription survives any stack being rebuilt.
+
 Resources:
   MySimpleLambda:
     Type: AWS::Serverless::Function
@@ -18,3 +26,60 @@ Resources:
       Policies:
         - AWSSecretsManagerGetSecretValuePolicy:
             SecretArn: !Sub arn:aws:secretsmanager:${AWS::Region}:${AWS::AccountId}:secret:OpenAiApiKey-*
+
+  # A failed assistant call still answers with a statusCode-500 envelope, so AWS counts the invocation
+  # as a success. main.report_failure prints an AI_FAILURE line for each one; this counts them.
+  AiFailureMetricFilter:
+    Type: AWS::Logs::MetricFilter
+    Properties:
+      LogGroupName: !Sub /aws/lambda/${MySimpleLambda}
+      FilterPattern: '"AI_FAILURE"'
+      MetricTransformations:
+        - MetricName: AiFailureLogLines-Floyd
+          MetricNamespace: ZorkAI
+          MetricValue: '1'
+          Unit: Count
+
+  AiFailureAlarm:
+    Type: AWS::CloudWatch::Alarm
+    DependsOn: AiFailureMetricFilter
+    Properties:
+      AlarmName: !Sub ${AWS::StackName} AI failures
+      AlarmDescription: !Sub >-
+        A Floyd, Blather, Ambassador or rewrite call failed (an AI_FAILURE log line from
+        main.report_failure). Search the log group /aws/lambda/${MySimpleLambda} for AI_FAILURE to see
+        the assistant and error; model_not_found means OpenAI retired the model (see models.py).
+      Namespace: ZorkAI
+      MetricName: AiFailureLogLines-Floyd
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertTopicArn]
+      OKActions: [!Ref AlertTopicArn]
+
+  # The Lambda failing outright rather than answering, e.g. a deploy that cannot import its
+  # libraries. Every character is down until it is redeployed.
+  LambdaErrorsAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub ${AWS::StackName} Lambda errors
+      AlarmDescription: >-
+        The Floyd/Blather/Ambassador Lambda crashed instead of answering (not a handled AI failure),
+        e.g. a broken deploy that cannot import its libraries. Every character is down until it is
+        redeployed.
+      Namespace: AWS/Lambda
+      MetricName: Errors
+      Dimensions:
+        - Name: FunctionName
+          Value: !Ref MySimpleLambda
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertTopicArn]
+      OKActions: [!Ref AlertTopicArn]
