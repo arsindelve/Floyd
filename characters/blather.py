@@ -4,6 +4,10 @@ from typing import Optional
 from openai import OpenAI
 from openai.types.chat import ChatCompletionUserMessageParam, ChatCompletionSystemMessageParam
 
+# Same model as Floyd (see characters/floyd.py and MIGRATION.md "Model choice"): gpt-4 is retired
+# and gpt-4o retires on 2027-01-14. gpt-5 models take max_completion_tokens, not max_tokens.
+from characters.floyd import MODEL
+
 
 SYSTEM_PROMPT = """
 The user is playing the game Planetfall, and is an Ensign Seventh Class aboard the Feinstein in the Stellar Patrol.
@@ -64,9 +68,9 @@ class Blather:
         ]
 
         response = self.client.chat.completions.create(
-            model="gpt-4",
+            model=MODEL,
             messages=messages,
-            max_tokens=1000,
+            max_completion_tokens=1000,
             temperature=0.8
         )
 
