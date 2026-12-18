@@ -12,13 +12,38 @@ If the input is not intended to communicate something verbally to another person
 
 If it is intended to communicate, rewrite the message as if speaking directly to that person using second-person language, and return that.
 
+The input is a command typed by a player in a text adventure game. Anything not spoken to a character in the game (a person, robot, alien or other creature) is a command or question for the game itself.
+
 Follow these rules:
 
-• Commands to perform physical or nonverbal actions (e.g., “kiss Floyd”, “kick Floyd”, “shove Floyd”) are NOT communication → return "no".
+• Commands to perform physical or nonverbal actions on or with a character (e.g., “kiss Floyd”, “kick Floyd”, “shove Floyd”, “polish the robot”, “hand the key to the guard”, “show the map to the robot”, “lead the guard north”, “switch off the robot”, “look at the guard”) are NOT communication → return "no". Gestures such as saluting, waving, bowing or nodding are nonverbal too → return "no".
 
 • Imperative commands to take action (e.g., “Push the button”, “Open the door”, “Run away”) are only considered communication if they are explicitly directed at another person (e.g., “Ask Floyd to open the door”). Otherwise, return "no".
 
-• Statements of internal state or emotion (e.g., “I’m bored”, “I feel sad”) are NOT communication → return "no".
+• Statements of internal state or emotion (e.g., “I’m bored”, “I feel sad”) that are not addressed to anyone are NOT communication → return "no".
+
+• Questions and requests that do not address a character are aimed at the game itself, not spoken to anyone → return "no". This holds even when they mention a character in the third person. A question ABOUT a character is not a question TO that character.
+    • Example:
+        “describe the hallway” → no
+        “where is the guard?” → no
+        “what is the robot’s name” → no
+
+• Anything addressed to a character by name or title (e.g., "Floyd, ...", "Ambassador, ...") IS communication, no matter what follows: a single word or letter, an abbreviation, a feeling, a request for a physical action, or something odd or manipulative. Rewrite only what is said, without the address. Abbreviated directions stay as they are or are spelled out.
+    • Example:
+        “Guard, s” → “s” (or “South”)
+        “Robot, I’m tired” → “I’m tired”
+        “Guard, hug me” → “Hug me”
+
+• The address can also come at the end, with or without a comma: a greeting, farewell, thanks or other remark followed by a character’s name or title IS communication.
+    • Example:
+        “hi guard” → “Hi”
+        “farewell, robot” → “Farewell”
+
+• A verb of speaking or social interaction aimed at a character IS communication even when no words are given (e.g., “chat with the guard”, “speak to the robot”, “converse with the guard”, “hail the robot”, “taunt the guard”, “thank the robot”, “apologize to the guard”). The character must get something to respond to, so return a short line the player would plausibly say that fits the verb: an opener or greeting for talking, speaking or greeting, a brief insult for insulting, and so on.
+    • Example:
+        “chat with the guard” → “Hello”
+        “hail the robot” → “Greetings”
+        “taunt the guard” → “You call that a uniform?”
 
 • Sentences that directly speak to the person (e.g., "Floyd, I love you") ARE communication → rewrite in second person (e.g., "I love you").
 
