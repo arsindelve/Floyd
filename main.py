@@ -1,4 +1,5 @@
 import json
+import time
 from abc import ABC, abstractmethod
 from typing import Dict, Any, Optional
 from dataclasses import dataclass
@@ -171,8 +172,10 @@ class AssistantService:
 
     def process_request(self, event: Dict[str, Any]) -> Dict[str, Any]:
         """Process an assistant request."""
+        assistant_type = None
         try:
             request = self.parser.parse(event)
+            assistant_type = request.assistant_type
             assistant = self.factory.create(request.assistant_type)
             content = assistant.process(request.prompt)
             metadata = assistant.get_metadata()
@@ -181,8 +184,35 @@ class AssistantService:
         except AssistantError as e:
             return e.to_lambda_response()
         except Exception as e:
+            report_failure(assistant_type, e)
             error = AssistantError(str(e), 500)
             return error.to_lambda_response()
+
+
+def report_failure(assistant_type: Optional[str], error: Exception) -> None:
+    """Make a failed assistant call impossible to miss.
+
+    The handler still answers with its usual statusCode-500 envelope (the game reads that), but AWS
+    sees the invocation as a success, so the Lambda's own Errors metric never moves. This prints one
+    line in CloudWatch's embedded metric format instead: Lambda turns it into the ZorkAI/AiFailures
+    metric (by Assistant), which an alarm can watch, and the same line is searchable in the logs for
+    "AI_FAILURE" with the error that caused it -- e.g. OpenAI's "model_not_found" when a model retires.
+    """
+    print(json.dumps({
+        "_aws": {
+            "Timestamp": int(time.time() * 1000),
+            "CloudWatchMetrics": [{
+                "Namespace": "ZorkAI",
+                "Dimensions": [["Assistant"]],
+                "Metrics": [{"Name": "AiFailures", "Unit": "Count"}],
+            }],
+        },
+        "Assistant": assistant_type or "unknown",
+        "AiFailures": 1,
+        "Event": "AI_FAILURE",
+        "ErrorType": type(error).__name__,
+        "Error": str(error)[:1000],
+    }))
 
 def lambda_handler(event, context):
     """AWS Lambda entry point."""
