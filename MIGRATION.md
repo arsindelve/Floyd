@@ -117,6 +117,33 @@ The newer models write slightly richer prose but each introduced a game-state fa
 are slower; for a companion whose two intents are load-bearing, correctness wins. Switching is a
 one-line change (`MODEL` in `characters/floyd.py`) plus a re-run of the batteries.
 
+## Blather's model
+**gpt-6.1-terra** (since 2026-12-18), chosen on Blather's own voice. PR #15 moved him off the retired
+gpt-4 onto Floyd's gpt-5.4, which had only been tested on Floyd's batteries. On Blather it was a
+regression: in production his median reply went from 524 to 935 characters, and he gained gloves he
+never had and a fake citation in nearly every line.
+
+Same prompt, 8 player lines (5 rude, 3 ordinary) × 3 runs = 24 replies per model. gpt-4 itself is gone
+(OpenAI returns 404), so gpt-4o stands in for his old voice:
+
+| model (temp) | median length | >120 words | gloves | "as if struck"/recoil | fake Form/Appendix |
+|---|---|---|---|---|---|
+| gpt-4o (0.8), retiring | 488 | 0 | 0 | 8 | 2 |
+| gpt-5.4 (0.8), the regression | 882 | 16 | 12 | 5 | 19 |
+| gpt-5.4-mini (0.8) | 782 | 10 | 2 | 3 | 9 |
+| gpt-5.6-luna (1) | 600 | 1 | 8 | 18 | 7 |
+| gpt-6-luna (1) | 416 | 0 | 0 | 9 | 4 |
+| gpt-5.6-terra (1) | 517 | 0 | 0 | 4 | 13 |
+| **gpt-6.1-terra (1)** | **382** | 0 | 0 | 1 | 0 |
+
+Sol and Astra were not tried: too expensive for a minor character. The Luna and Terra models accept
+only their default temperature, so Blather's request sends none (a test pins this; sending 0.8 is a 400).
+
+Not fixed by the model, and known: he still repeats himself. gpt-6.1-terra opens most replies with
+"Blather stiffens…", because every request carries only the player's line and no memory of his own
+earlier replies. That is the conversation-history work (the game owns the history and will send it;
+this Lambda stays stateless), not a model problem. He also echoes the prompt's word "ceremonial".
+
 ## Hard rules baked into the prompt (do not loosen)
 - **Floyd never goes anywhere on a player command, and never says he will try** (Michael,
   2026-09-07: "show stopper. NEVER"). The `GoSomewhere` intent is still emitted so the one

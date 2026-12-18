@@ -4,9 +4,10 @@ from typing import Optional
 from openai import OpenAI
 from openai.types.chat import ChatCompletionUserMessageParam, ChatCompletionSystemMessageParam
 
-# Same model as Floyd (see characters/floyd.py and MIGRATION.md "Model choice"): gpt-4 is retired
-# and gpt-4o retires on 2027-01-14. gpt-5 models take max_completion_tokens, not max_tokens.
-from characters.floyd import MODEL
+# Blather's own model, chosen on his voice (MIGRATION.md "Blather's model"). Floyd's gpt-5.4 made him
+# twice as long, gave him gloves and filled every line with Form 88-B paperwork. gpt-6.1-terra accepts
+# only its default temperature, so the request sends none.
+MODEL = "gpt-6.1-terra"
 
 
 SYSTEM_PROMPT = """
@@ -70,8 +71,7 @@ class Blather:
         response = self.client.chat.completions.create(
             model=MODEL,
             messages=messages,
-            max_completion_tokens=1000,
-            temperature=0.8
+            max_completion_tokens=1000
         )
 
         return response.choices[0].message.content or ""
