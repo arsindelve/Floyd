@@ -14,6 +14,7 @@ from datetime import date
 
 import models
 import rewrite_second_person as rsp
+from characters import blather as blather_module
 from characters import floyd as floyd_module
 
 RETIRED = set(models.RETIREMENTS)
@@ -75,6 +76,18 @@ def test_floyd_request_uses_configured_model_and_temperature():
     _, kwargs = client.chat.completions.create.call_args
     assert kwargs["model"] == floyd_module.MODEL
     assert kwargs["temperature"] == floyd_module.TEMPERATURE
+
+
+def test_blather_request_uses_his_own_model_and_no_temperature():
+    # Blather's model is chosen on his voice, not Floyd's (MIGRATION.md "Blather's model"). gpt-6.1-terra
+    # accepts only its default temperature: sending one at all is a 400, so the request must omit it.
+    client = _client('Blather snaps, "Three demerits!"')
+    with patch.object(blather_module, "OpenAI", return_value=client):
+        blather_module.Blather().blather("blather, hello")
+    _, kwargs = client.chat.completions.create.call_args
+    assert blather_module.MODEL == "gpt-6.1-terra"
+    assert kwargs["model"] == blather_module.MODEL
+    assert "temperature" not in kwargs
 
 
 def test_rewrite_request_uses_configured_model_and_temperature():
